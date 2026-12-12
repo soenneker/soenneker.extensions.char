@@ -23,11 +23,6 @@ public static class CharExtension
         (1UL << 58) | // ':'
         (1UL << 59);  // ';'
 
-    // ASCII 64..127 (bit index = code - 64)
-    private const ulong _tokenSepMaskHi =
-        (1UL << (92 - 64)) | // '\\' (28)
-        (1UL << (95 - 64));  // '_'  (31)
-
     /// <summary>
     /// Determines whether the character is within the 7-bit ASCII range (U+0000 to U+007F).
     /// </summary>
@@ -96,7 +91,8 @@ public static class CharExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool EqualsAsciiIgnoreCase(this char c, char lower)
     {
-        return c == lower || c == lower - 32;
+        // Only differences of 0 and 32 match, including when lower is outside a-z.
+        return ((lower - c) & ~0x20) == 0;
     }
 
     /// <summary>
@@ -178,19 +174,12 @@ public static class CharExtension
     }
 
     /// <summary>
-    /// Determines whether the character is a letter or digit using a fast ASCII path,
-    /// falling back to <see cref="char.IsLetterOrDigit(char)"/> for non-ASCII input.
+    /// Determines whether the character is a letter or digit.
     /// </summary>
     /// <param name="c">The character to evaluate.</param>
     /// <returns><see langword="true"/> if the character is a letter or digit; otherwise, <see langword="false"/>.</returns>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool IsLetterOrDigitFast(this char c)
-    {
-        uint uc = c;
-        return uc <= 0x7Fu
-            ? uc - '0' <= 9u || (uc | 0x20u) - 'a' <= 25u
-            : char.IsLetterOrDigit(c);
-    }
+    public static bool IsLetterOrDigitFast(this char c) => char.IsLetterOrDigit(c);
 
     /// <summary>
     /// Determines whether the character is whitespace using a fast ASCII path
@@ -227,19 +216,12 @@ public static class CharExtension
     }
 
     /// <summary>
-    /// Determines whether the character is a letter using a fast ASCII path,
-    /// falling back to <see cref="char.IsLetter(char)"/> for non-ASCII input.
+    /// Determines whether the character is a letter.
     /// </summary>
     /// <param name="c">The character to evaluate.</param>
     /// <returns><see langword="true"/> if the character is a letter; otherwise, <see langword="false"/>.</returns>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool IsLetterFast(this char c)
-    {
-        uint uc = c;
-        return uc <= 0x7Fu
-            ? (uc | 0x20u) - 'a' <= 25u
-            : char.IsLetter(c);
-    }
+    public static bool IsLetterFast(this char c) => char.IsLetter(c);
 
     /// <summary>
     /// Determines whether the character is uppercase using a fast ASCII path,
@@ -281,15 +263,7 @@ public static class CharExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsTokenSeparator(this char c)
     {
-        uint uc = c;
-
-        if (uc > 0x7Fu) 
-            return false;
-
-        var idx = (int)uc;
-        return idx < 64
-            ? ((_tokenSepMaskLo >> idx) & 1UL) != 0
-            : ((_tokenSepMaskHi >> (idx - 64)) & 1UL) != 0;
+        return c < 64 ? ((_tokenSepMaskLo >> c) & 1UL) != 0 : c is '\\' or '_';
     }
 
     /// <summary>
@@ -300,7 +274,7 @@ public static class CharExtension
     /// <returns>true if the character is '\n' or '\r'; otherwise, false.</returns>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsAsciiNewLine(this char c)
-        => c is '\n' or '\r';
+        => c <= '\r' && c is '\n' or '\r';
 
     /// <summary>
     /// Determines whether the specified character is recognized as a Unicode newline character.
@@ -312,5 +286,11 @@ public static class CharExtension
     /// <returns>true if the character is a line break character (LF, CR, NEL, LS, or PS); otherwise, false.</returns>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsNewLineFast(this char c)
-        => c is '\n' or '\r' or '\u0085' or '\u2028' or '\u2029';
+    {
+        // Reject printable ASCII and the other characters between CR and NEL in one range check.
+        if (c is > '\r' and < '\u0085')
+            return false;
+
+        return c is '\n' or '\r' or '\u0085' or '\u2028' or '\u2029';
+    }
 }

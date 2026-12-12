@@ -5,6 +5,33 @@ namespace Soenneker.Extensions.Char.Tests;
 public class CharExtensionTests
 {
     [Test]
+    [Arguments('a', 'a', true)]
+    [Arguments('A', 'a', true)]
+    [Arguments('Z', 'z', true)]
+    [Arguments('B', 'a', false)]
+    [Arguments('!', 'a', false)]
+    [Arguments('\u0081', 'a', false)]
+    [Arguments('\u0141', 'a', false)]
+    public void EqualsAsciiIgnoreCase_MatchesOnlyTheTwoCases(char input, char lower, bool expected)
+    {
+        input.EqualsAsciiIgnoreCase(lower).Should().Be(expected);
+    }
+
+    [Test]
+    public void NewLineChecks_MatchDefinedLineBreaks()
+    {
+        for (int i = char.MinValue; i <= char.MaxValue; i++)
+        {
+            char c = (char)i;
+            bool ascii = c is '\n' or '\r';
+            bool unicode = ascii || c is '\u0085' or '\u2028' or '\u2029';
+
+            if (c.IsAsciiNewLine() != ascii || c.IsNewLineFast() != unicode)
+                throw new System.InvalidOperationException($"Unexpected newline classification for U+{i:X4}.");
+        }
+    }
+
+    [Test]
     [Arguments('\0', true)]
     [Arguments('A', true)]
     [Arguments('z', true)]
