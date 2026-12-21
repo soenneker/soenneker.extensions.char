@@ -209,11 +209,7 @@ public static class CharExtension
     /// <param name="c">The character to evaluate.</param>
     /// <returns><see langword="true"/> if the character is a digit; otherwise, <see langword="false"/>.</returns>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool IsDigitFast(this char c)
-    {
-        uint uc = c;
-        return uc <= 0x7Fu ? uc - '0' <= 9u : char.IsDigit(c);
-    }
+    public static bool IsDigitFast(this char c) => char.IsDigit(c);
 
     /// <summary>
     /// Determines whether the character is a letter.
